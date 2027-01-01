@@ -1,0 +1,9 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.jks
+*.pass
+keystore.properties
+__pycache__/
+fonts/*.otf
