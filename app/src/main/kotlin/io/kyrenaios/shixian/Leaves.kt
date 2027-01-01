@@ -206,10 +206,14 @@ class Leaves(private val app: App, private val width: Int, private val height: I
         val config = android.content.res.Configuration(app.resources.configuration).apply {
             uiMode = if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
         }
-        Bitmap.createBitmap(r.width().toInt(), r.height().toInt(), Bitmap.Config.ARGB_8888).also {
-            app.createConfigurationContext(config).getDrawable(R.drawable.seal_strip)!!.apply { setBounds(0, 0, it.width, it.height) }.draw(Canvas(it))
-        }
+        // By night the seal stands on a pale patch of the rubbing, as the square one does on the first page
+        val w = r.width().toInt(); val h = r.height().toInt(); val edge = sealEdge.toInt()
+        val out = if (night) app.art.patch(w + 2 * edge, h + 2 * edge, k) else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        app.createConfigurationContext(config).getDrawable(R.drawable.seal_strip)!!.apply { setBounds(edge, edge, edge + w, edge + h) }.draw(Canvas(out))
+        out
     }
+
+    private val sealEdge = if (night) 24 * k else 0f
 
     private fun sealRect(): RectF {
         val x = place.left + colX(0); val bottom = place.top + grid.y0 + grid.ch * 12 - 32 * k
@@ -300,7 +304,7 @@ class Leaves(private val app: App, private val width: Int, private val height: I
             return
         }
         drawPrint(c, leaf(page).print, x, y, ink, red)
-        if (page !is Page.Filing) sealRect().let { c.drawBitmap(strip, it.left, it.top, null) }
+        if (page !is Page.Filing) sealRect().let { c.drawBitmap(strip, it.left - sealEdge.toInt(), it.top - sealEdge.toInt(), null) }
         if (page == Page.Contents) drawTab(c)
     }
 

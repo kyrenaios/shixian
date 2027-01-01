@@ -1,7 +1,8 @@
 <resources>
     <color name="paper">#191817</color>
     <color name="cinnabar">#D2503C</color>
-    <color name="carved">#E6DFCF</color>
+    <color name="seal">#8E2C1E</color>
+    <color name="carved">#BDB4A2</color>
     <color name="ink">#EDE6D6</color>
     <color name="faded">#C2B9A8</color>
     <color name="button">#E8745B</color>

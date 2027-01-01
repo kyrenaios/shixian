@@ -213,12 +213,21 @@ class PageArt(private val context: Context) {
         return out
     }
 
+    /** A pale patch of the rubbing by itself, for a seal to stand on. Its rough edge lies within the given size. */
+    fun patch(w: Int, h: Int, k: Float): Bitmap {
+        val out = Ink.coloured(w, h, 0x928A7A, Press.STONE) { it.panel(k, 3 * k, 3 * k, w - 6 * k, h - 6 * k, 4021) }
+        val bare = asset(R.drawable.bare)
+        Canvas(out).drawBitmap(bare, Rect(0, 0, w, h), Rect(0, 0, w, h), Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN) })
+        bare.recycle()
+        return out
+    }
+
     /** Relief carving: a hand-cut patch of ground, chipped along its edges, two cells high. */
-    private fun Canvas.panel(g: Grid, col: Int, row: Int) {
-        val k = g.k
-        val x = g.x0 + g.cw * (4 - col) + 10 * k; val y = g.y0 + g.ch * row + 3 * k
-        val w = g.cw - 20 * k; val h = g.ch * 2 - 6 * k
-        var n = col * 1131 + row * 2037
+    private fun Canvas.panel(g: Grid, col: Int, row: Int) = panel(g.k, g.x0 + g.cw * (4 - col) + 10 * g.k, g.y0 + g.ch * row + 3 * g.k,
+        g.cw - 20 * g.k, g.ch * 2 - 6 * g.k, col * 1131 + row * 2037)
+
+    private fun Canvas.panel(k: Float, x: Float, y: Float, w: Float, h: Float, seed: Int) {
+        var n = seed
         fun wander(): Float { n++; return (Noise[n] * 1.5f + max(0f, Noise[n + 90000] - .7f) * 4.5f) * k }
         fun corner(a: Float, len: Float) = 7 * k * exp(-min(a, len - a) / (9 * k))
         val step = 3 * k

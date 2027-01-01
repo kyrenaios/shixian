@@ -86,7 +86,7 @@ def seal():
     import strip
     svg = strip.svg()
     paths = re.findall(r' d="([^"]+)"', svg)
-    body = '\n'.join(f'    <path android:fillColor="@color/{"carved" if i else "cinnabar"}" android:pathData="{d}" />' for i, d in enumerate(paths))
+    body = '\n'.join(f'    <path android:fillColor="@color/{"carved" if i else "seal"}" android:pathData="{d}" />' for i, d in enumerate(paths))
     (MAIN / 'res/drawable/seal_strip.xml').write_text(
         f'<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="{strip.WIDTH / 10:g}dp" android:height="{strip.HEIGHT / 10:g}dp"\n'
         f'    android:viewportWidth="{strip.WIDTH}" android:viewportHeight="{strip.HEIGHT}">\n{body}\n</vector>\n')
