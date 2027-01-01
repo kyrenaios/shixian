@@ -2,8 +2,11 @@ package io.kyrenaios.shixian
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PointF
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
@@ -201,19 +204,31 @@ class Leaves(private val app: App, private val width: Int, private val height: I
     }
 
     // ---- Seal and slips
+    /** The characters are holes in the red, so that the paper or stone below shows through them. */
     private val strip by lazy {
         val r = sealRect()
-        val config = android.content.res.Configuration(app.resources.configuration).apply {
-            uiMode = if (night) android.content.res.Configuration.UI_MODE_NIGHT_YES else android.content.res.Configuration.UI_MODE_NIGHT_NO
+        val w = r.width().toInt(); val h = r.height().toInt()
+        val face = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        // The drawing is white where the seal prints and black where it is cut: its brightness becomes the amount of red.
+        Canvas(face).apply { drawColor(Color.BLACK) }.let { c -> app.getDrawable(R.drawable.seal_strip)!!.apply { setBounds(0, 0, w, h) }.draw(c) }
+        val red = app.getColor(if (night) R.color.seal_night else R.color.seal_day)
+        val print = Paint().apply {
+            colorFilter = ColorMatrixColorFilter(floatArrayOf(
+                0f, 0f, 0f, 0f, Color.red(red).toFloat(), 0f, 0f, 0f, 0f, Color.green(red).toFloat(), 0f, 0f, 0f, 0f, Color.blue(red).toFloat(), 1f, 0f, 0f, 0f, 0f))
         }
-        // By night the seal stands on a pale patch of the rubbing, as the square one does on the first page
-        val w = r.width().toInt(); val h = r.height().toInt(); val edge = sealEdge.toInt()
-        val out = if (night) app.art.patch(w + 2 * edge, h + 2 * edge, k) else Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        app.createConfigurationContext(config).getDrawable(R.drawable.seal_strip)!!.apply { setBounds(edge, edge, edge + w, edge + h) }.draw(Canvas(out))
-        out
+        if (!night) Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(face, 0f, 0f, print) }
+        // By night the seal stands where the stone has flaked, as the square one does on the first page; see tools/flake.py
+        else Bitmap.createBitmap((200 * k).toInt(), (480 * k).toInt(), Bitmap.Config.ARGB_8888).also {
+            val flake = app.art.asset(R.drawable.flake)
+            val c = Canvas(it)
+            c.drawBitmap(flake, null, RectF(0f, 0f, 200 * k, 480 * k), Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawBitmap(face, inFlake.x, inFlake.y, print)
+            flake.recycle()
+        }
     }
 
-    private val sealEdge = if (night) 24 * k else 0f
+    /** Where the seal lies in its bitmap. */
+    private val inFlake = if (night) PointF(66 * k, 62 * k) else PointF()
 
     private fun sealRect(): RectF {
         val x = place.left + colX(0); val bottom = place.top + grid.y0 + grid.ch * 12 - 32 * k
@@ -304,7 +319,7 @@ class Leaves(private val app: App, private val width: Int, private val height: I
             return
         }
         drawPrint(c, leaf(page).print, x, y, ink, red)
-        if (page !is Page.Filing) sealRect().let { c.drawBitmap(strip, it.left - sealEdge.toInt(), it.top - sealEdge.toInt(), null) }
+        if (page !is Page.Filing) sealRect().let { c.drawBitmap(strip, it.left - inFlake.x, it.top - inFlake.y, null) }
         if (page == Page.Contents) drawTab(c)
     }
 

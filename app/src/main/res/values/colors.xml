@@ -1,9 +1,9 @@
 <resources>
     <color name="paper">#E8DABC</color>
     <color name="cinnabar">#B3301F</color>
-    <color name="seal">#B3301F</color>
-    <color name="carved">#EBDDBD</color>
     <color name="ink">#211D19</color>
     <color name="faded">#4A4138</color>
     <color name="button">#A32A1A</color>
+    <color name="seal_day">#B3301F</color>
+    <color name="seal_night">#8E2C1E</color>
 </resources>
