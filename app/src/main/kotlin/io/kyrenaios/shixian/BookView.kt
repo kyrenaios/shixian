@@ -24,6 +24,14 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /**
+ * The pages gone through, the open one last, after apps or categories have changed: each becomes its [nearest]. Where
+ * that leads to a page passed before, the way in between is dropped, so going back never shows a page twice.
+ */
+fun mended(way: List<Page>, nearest: (Page) -> Page): List<Page> = way.map(nearest).fold(emptyList()) { passed, page ->
+    if (page in passed) passed.take(passed.indexOf(page) + 1) else passed + page
+}
+
+/**
  * The book. The next leaf of a right-to-left book lies to the left, so swiping right turns forward and swiping left
  * goes back. What can be touched are transparent child views, so screen readers see them too.
  */
@@ -50,15 +58,23 @@ class BookView(context: Context, private val act: (Act, Rect?) -> Unit) : ViewGr
     }
 
     /** New screen size or theme. */
-    fun show(fresh: Leaves) { stop(); leaves = fresh; slip = null; settled() }
+    fun show(fresh: Leaves) { stop(); leaves = fresh; slip = null; mend(); settled() }
 
     /** The words, the apps or their places have changed. */
     fun refresh() {
         if (turn != null) { animator?.end(); stop() }
+        slip = null
+        mend()
+        settled()
+    }
+
+    /** Leaves no page open, or to go back to, that is no longer there. */
+    private fun mend() {
         val p = page
         if (p is Page.Filing && context.app.apps.entry(p.id) == null) { page = Page.Contents(); trail = listOf(Page.Home) }
-        if (slip != null) slip = null
-        settled()
+        val way = leaves?.mend(trail + page) ?: return
+        page = way.last()
+        trail = way.dropLast(1)
     }
 
     // ---- Going places
