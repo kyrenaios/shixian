@@ -70,6 +70,10 @@ class SettingsActivity : ListActivity() {
                 .setPositiveButton("Restore") { _, _ -> store.resetShortcuts(); reworded() }.setNegativeButton("Cancel", null).show()
         }
 
+        title("Weather")
+        val own = store.phrases.size
+        row("Phrases", if (own == 0) "The original ${PHRASES.size}" else "$own of ${PHRASES.size} are yours") { startActivity(Intent(this, WeatherActivity::class.java)) }
+
         title("Place names")
         row("Google API key", when {
             !store.hasApiKey -> "None. Using the phone's own geocoder"
@@ -83,6 +87,7 @@ class SettingsActivity : ListActivity() {
         row("Update now", listOf(Almanac.page(store).place, Almanac.page(store).weather).joinToString("\n"), action = true) { refresh() }
 
         title("Apps")
+        row("Categories", app.shelf.categories.joinToString("、") { it.name }) { startActivity(Intent(this, CategoriesActivity::class.java)) }
         row("Put every app back where it was", "Forgets how you have sorted them", action = true) {
             AlertDialog.Builder(this).setMessage("Forget how you have sorted your apps?")
                 .setPositiveButton("Forget") { _, _ -> app.unfile() }.setNegativeButton("Cancel", null).show()

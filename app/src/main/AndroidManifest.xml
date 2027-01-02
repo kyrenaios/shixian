@@ -58,6 +58,9 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".CategoriesActivity" android:exported="false" />
+        <activity android:name=".WeatherActivity" android:exported="false" />
+
         <!-- System broadcasts only. -->
         <receiver android:name=".SystemEvents" android:exported="true">
             <intent-filter>
