@@ -12,8 +12,11 @@ By night the book becomes a stone rubbing.
 
 - The first page gives the lunar date, the double-hour and its quarter, the weather and
   the place, in classical Chinese and under historical names: 杭州 is 錢唐府
+- The weather speaks in lines from the classics, such as Tao Yuanming's 雲無心以出岫 for a
+  few clouds. You can write your own, of up to six characters
 - Ten two-character shortcuts beside it, which you can change
-- 目錄: fifteen volumes, from 小敘 (calls and chats) to 清客 (AI companions)
+- 目錄: fifteen volumes to begin with, from 小敘 (calls and chats) to 清客 (AI companions).
+  Rename, move, add or remove them in the settings; a longer 目錄 runs on over more pages
 - Apps it does not know hang on a yellow slip, 未編, until you file them
 - No dock, no search, no recents, no notification dots, no ads, no tracking
 - Follows the system's light and dark theme
