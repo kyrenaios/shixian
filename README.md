@@ -44,6 +44,10 @@ You need Android 12 or later.
 
 The settings are in English, the book in Chinese.
 
+**Export** and **Import** in the settings keep the categories, the place of each app, the
+weather wording and the shortcuts in one JSON file, which you can edit or take to another
+phone. It contains neither your Google key nor your location.
+
 ## Place and privacy
 
 There is no account and no server of ours. Your position goes to

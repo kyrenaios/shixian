@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlertDialog
 import android.app.WallpaperManager
 import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -92,7 +93,42 @@ class SettingsActivity : ListActivity() {
             AlertDialog.Builder(this).setMessage("Forget how you have sorted your apps?")
                 .setPositiveButton("Forget") { _, _ -> app.unfile() }.setNegativeButton("Cancel", null).show()
         }
+
+        title("Backup")
+        row("Export", "Categories, where each app is, weather wording and shortcuts. The Google key is not included", action = true) {
+            pickFile(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").putExtra(Intent.EXTRA_TITLE, "shixian-${LocalDate.now()}.json"), EXPORT)
+        }
+        row("Import", "Replaces them with those of an exported file", action = true) {
+            pickFile(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), IMPORT) // some providers do not know JSON when they see it
+        }
         text("Weather data by Open-Meteo.com (CC BY 4.0). Typefaces: 崇羲篆體, Academia Sinica; 開放康熙字典體, The OFL Kangxi Project Authors, and 源流明體, both under the SIL Open Font License 1.1.", 12f, R.color.faded)
+    }
+
+    private fun pickFile(intent: Intent, code: Int) = try {
+        @Suppress("DEPRECATION") startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), code)
+    } catch (_: ActivityNotFoundException) { toast("This phone has no file picker") }
+
+    @Deprecated("The new way needs a library")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        val uri = data?.data
+        if (result != RESULT_OK || uri == null) return
+        if (code == EXPORT) app.work {
+            val said = try { app.export(uri); "Exported" } catch (_: Exception) { "The file could not be written" } // a provider may throw anything
+            runOnUiThread { toast(said) }
+        }
+        if (code == IMPORT) app.work {
+            try {
+                val config = app.readConfig(uri)
+                runOnUiThread { if (isDestroyed) toast("The import was interrupted. Please try again") else confirm(config) }
+            } catch (e: Exception) {
+                runOnUiThread { toast((e as? BadConfig)?.message ?: "The file could not be read") }
+            }
+        }
+    }
+
+    private fun confirm(config: Config) {
+        AlertDialog.Builder(this).setTitle("Import").setMessage("${config.summary()}. This replaces your present ones.")
+            .setPositiveButton("Import") { _, _ -> app.adopt(config); redraw(); toast("Imported") }.setNegativeButton("Cancel", null).show()
     }
 
     private fun refresh() {
@@ -152,4 +188,6 @@ class SettingsActivity : ListActivity() {
             "Not installed (${c.packageName})"
         }
     }
+
+    private companion object { const val EXPORT = 3; const val IMPORT = 4 }
 }
