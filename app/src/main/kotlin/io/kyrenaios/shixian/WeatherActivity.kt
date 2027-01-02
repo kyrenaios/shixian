@@ -6,7 +6,7 @@ import android.app.AlertDialog
 class WeatherActivity : ListActivity() {
     override fun show() {
         title("天氣", 26f)
-        text("Each phrase has $PHRASE_LENGTH characters. Tap one to write your own.", 14f, R.color.faded)
+        text("Tap a phrase to write your own, of up to $LONGEST_PHRASE characters.", 14f, R.color.faded)
         title("Phrases")
         val own = store.phrases
         PHRASES.forEach { p -> row(store.phrase(p.key), p.kind + if (p.key in own) " · yours" else "") { edit(p) } }
@@ -26,7 +26,8 @@ class WeatherActivity : ListActivity() {
                 val n = s.characters().size
                 when {
                     s == p.text || n == 0 -> change(store.phrases - p.key)
-                    n != PHRASE_LENGTH || s.any(Char::isWhitespace) -> { toast("A phrase needs exactly $PHRASE_LENGTH characters"); edit(p, s) }
+                    n > LONGEST_PHRASE -> { toast("A phrase has room for $LONGEST_PHRASE characters"); edit(p, s) }
+                    s.any(Char::isWhitespace) -> { toast("A phrase has no spaces"); edit(p, s) }
                     else -> { change(store.phrases + (p.key to s)); warn(s) }
                 }
             }.setNegativeButton("Cancel", null)

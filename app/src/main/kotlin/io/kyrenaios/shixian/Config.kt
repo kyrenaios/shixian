@@ -98,7 +98,7 @@ data class Config(
             val phrases = LinkedHashMap<String, String>()
             for (p in PHRASES) if (o.has(p.key)) {
                 val text = o.opt(p.key) as? String
-                if (text == null || length(text) != PHRASE_LENGTH || text.any(Char::isWhitespace)) throw BadConfig("The weather phrase “${p.key}” must have exactly $PHRASE_LENGTH characters.")
+                if (text == null || length(text) !in 1..LONGEST_PHRASE || text.any(Char::isWhitespace)) throw BadConfig("The weather phrase “${p.key}” must have one to $LONGEST_PHRASE characters, without spaces.")
                 phrases[p.key] = text
             }
             return phrases

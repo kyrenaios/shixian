@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.icu.text.Transliterator
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
@@ -113,7 +114,7 @@ object Tracker {
         val url = String.format(Locale.ROOT, "https://maps.googleapis.com/maps/api/geocode/json?latlng=%.5f,%.5f&language=zh-TW&key=%s",
             fix.lat, fix.lng, java.net.URLEncoder.encode(key, "UTF-8"))
         return try {
-            Places.parseGoogle(get(url, identity(context))).also { store.geocodeNote = null }
+            Places.parseGoogle(get(url, identity(context)))?.traditional(toTraditional::transliterate).also { store.geocodeNote = null }
         } catch (e: GeocodeException) {
             store.geocodeNote = e.status
             null
@@ -126,12 +127,15 @@ object Tracker {
         fun ask(locale: Locale): Address? = Geocoder(context, locale).getFromLocation(fix.lat, fix.lng, 1)?.firstOrNull()
         val zh = ask(Locale.TRADITIONAL_CHINESE) ?: return null
         val code = zh.countryCode.orEmpty()
+        val said = RawPlace(code, zh.countryName.orEmpty(), zh.adminArea.orEmpty(), zh.locality ?: zh.subAdminArea ?: "", zh.subLocality.orEmpty())
+            .traditional(toTraditional::transliterate) // before the tables are asked, which have only traditional names
         // The tables know these regions by postal code, which only the English name leads back to.
-        val region = if (code in RegionCodes.COUNTRIES) RegionCodes.find(code, ask(Locale.US)?.adminArea) ?: zh.adminArea else zh.adminArea
-        val locality = zh.locality ?: zh.subAdminArea ?: ""
-        if (code == "CN" && region == null) context.app.places.province(locality)?.let { return RawPlace(code, zh.countryName.orEmpty(), it, locality, zh.subLocality.orEmpty()) }
-        return RawPlace(code, zh.countryName.orEmpty(), region ?: locality, if (locality == "舊金山") "SF" else locality, zh.subLocality.orEmpty())
+        val region = (if (code in RegionCodes.COUNTRIES) RegionCodes.find(code, ask(Locale.US)?.adminArea) else null) ?: said.region
+        if (code == "CN" && region == "") context.app.places.province(said.locality)?.let { return said.copy(region = it) }
+        return said.copy(region = region.ifEmpty { said.locality }, locality = if (said.locality == "舊金山") "SF" else said.locality)
     }
+
+    private val toTraditional by lazy { Transliterator.getInstance("Hans-Hant") }
 
     private fun weather(context: Context, fix: Fix) {
         val store = context.app.store

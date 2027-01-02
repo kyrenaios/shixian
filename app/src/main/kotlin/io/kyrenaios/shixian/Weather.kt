@@ -62,8 +62,8 @@ object OpenMeteo {
 /** What the page says of a kind of weather, and what that kind is called in the settings. */
 class Phrase(val key: String, val kind: String, val text: String)
 
-/** Every phrase has this many characters: the column has no room for more, and fewer would leave it ragged. */
-const val PHRASE_LENGTH = 6
+/** The column has no room for a longer phrase. */
+const val LONGEST_PHRASE = 6
 
 /** Lines from the classics, or close to them: 莊子, 楚辭, 詩經, 雪賦 and others. None says anything untrue by night or out of season. */
 val PHRASES = listOf(

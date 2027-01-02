@@ -27,6 +27,13 @@ class PlacesTest {
         assertEquals("浙江錢唐府西湖區", places.name(RawPlace("CN", "中國", "浙江省", "杭州市", "西湖區")))
     }
 
+    @Test fun `simplified characters become traditional and nothing else changes`() {
+        val table = mapOf("区" to "區", "东" to "東", "里" to "裡", "斗" to "鬥")
+        val raw = RawPlace("CN", "中國", "浙江省", "杭州市", "西湖区").traditional { table.getValue(it) }
+        assertEquals("浙江錢唐府西湖區", places.name(raw))
+        assertEquals("東里斗門 SF", Places.traditional("东里斗門 SF") { table.getValue(it) })
+    }
+
     private fun result(type: String, short: String, long: String) =
         """{"address_components":[{"short_name":"$short","long_name":"$long","types":["$type","political"]}]}"""
 

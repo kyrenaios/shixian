@@ -60,8 +60,8 @@ class ConfigTest {
     }
 
     @Test fun refusesBadWeather() {
-        refused(file("weather" to json("""{"fog": "霧"}""")), "“fog”")
-        refused(file("weather" to json("""{"fog": "𠀀𠀁𠀂"}""")), "“fog”") // six code units, three characters
+        refused(file("weather" to json("""{"fog": ""}""")), "“fog”")
+        refused(file("weather" to json("""{"fog": "一二三四五六七"}""")), "“fog”")
         refused(file("weather" to json("""{"rain": 123456}""")), "“rain”")
         refused(file("weather" to json("[]")), "“weather”")
     }
@@ -111,5 +111,12 @@ class ConfigTest {
         fun refused(part: String) = try { Config.parse("""{"format":"shixian","version":1,$part}"""); false } catch (_: BadConfig) { true }
         assert(refused(""""weather":{"rain":"      "}"""))
         assert(refused(""""categories":[{"id":2147483647,"name":"甲","seal":"甲"}]"""))
+    }
+
+    @Test fun takesShorterPhrases() {
+        fun read(fog: String) = Config.parse("""{"format":"shixian","version":1,"weather":{"fog":"$fog"}}""").phrases!!["fog"]
+        assertEquals("霧", read("霧"))
+        assertEquals("twelve code units, but six characters", "𠀀𠀁𠀂𠀀𠀁𠀂", read("𠀀𠀁𠀂𠀀𠀁𠀂"))
+        refused("""{"format":"shixian","version":1,"weather":{"fog":""}}""", "“fog”")
     }
 }

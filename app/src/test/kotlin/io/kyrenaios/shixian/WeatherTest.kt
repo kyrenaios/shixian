@@ -9,7 +9,7 @@ class WeatherTest {
         for (code in 0..99) for (cloud in listOf(0.0, 20.0, 50.0, 80.0, 100.0)) for (wind in listOf(0.0, 50.0, 90.0))
             assertTrue(PHRASES.any { it.key == OpenMeteo.condition(code, cloud, wind, wind) })
         assertEquals(PHRASES.size, PHRASES.map { it.key }.toSet().size)
-        for (p in PHRASES) assertEquals(p.key, PHRASE_LENGTH, p.text.codePointCount(0, p.text.length))
+        for (p in PHRASES) assertEquals(p.key, LONGEST_PHRASE, p.text.codePointCount(0, p.text.length))
     }
 
     @Test fun `parses a response`() {

@@ -2,9 +2,16 @@ package io.kyrenaios.shixian
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.charset.Charset
 
 /** The five fields the historical names are looked up by. */
-data class RawPlace(val code: String, val country: String, val region: String, val locality: String, val city: String)
+data class RawPlace(val code: String, val country: String, val region: String, val locality: String, val city: String) {
+    /** Geocoders asked for traditional names still give some simplified ones, mostly in China: 西湖区. */
+    fun traditional(convert: (String) -> String): RawPlace {
+        fun f(s: String) = Places.traditional(s, convert)
+        return RawPlace(code, f(country), f(region), f(locality), f(city))
+    }
+}
 
 /** Historical place names. A port of geo_logic.py; the tables live in assets/atlas.json. */
 class Places(atlasJson: String) {
@@ -130,6 +137,15 @@ class Places(atlasJson: String) {
 
     companion object {
         fun noLatin(s: String) = s.none { it in 'A'..'Z' || it in 'a'..'z' }
+
+        /**
+         * Converts only characters that Big5 lacks, one by one. The others may be traditional already, and a converter
+         * would spoil some of them: 里 and 斗 are right in names, but it makes them 裡 and 鬥.
+         */
+        fun traditional(s: String, convert: (String) -> String): String {
+            val big5 = Charset.forName("Big5").newEncoder()
+            return s.characters().joinToString("") { if (Character.isIdeographic(it.codePointAt(0)) && !big5.canEncode(it)) convert(it) else it }
+        }
 
         /** Reads a Geocoding API response the way geo_logic.parse_google_response did. Null when it has no results. */
         fun parseGoogle(json: String): RawPlace? {
