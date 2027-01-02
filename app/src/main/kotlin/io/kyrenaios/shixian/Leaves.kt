@@ -50,7 +50,10 @@ class Leaves(private val app: App, private val width: Int, private val height: I
     private val rowHeight = grid.ch * 12 / 5
     private val scribe = Scribe(app)
     private val leaves = LruCache<Page, Leaf>(6)
-    private val order get() = app.shelf.let { shelf -> Order(shelf.categories.map { it.id }) { shelf.apps(app.apps.all, it).size } }
+    private val order get() = app.shelf.let { shelf ->
+        val counts by lazy { app.apps.all.groupingBy { shelf.place(it.id) }.eachCount() }
+        Order(shelf.categories.map { it.id }) { counts[it] ?: 0 }
+    }
 
     private fun tint(color: Int) = Paint().apply { colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN) }
     private val ink = tint(if (night) 0xFFD6CEBC.toInt() else 0xFF221D1A.toInt())
@@ -104,15 +107,21 @@ class Leaves(private val app: App, private val width: Int, private val height: I
     }
 
     // ---- Leaves
-    fun forget() = leaves.evictAll()
+    /** Goes up when the leaves are forgotten, so that one begun before then is not kept. */
+    private var edition = 0
+
+    fun forget() = synchronized(leaves) { edition++; leaves.evictAll() }
     fun next(page: Page) = order.next(page)
+    /** [way] without what is gone; see [mended]. */
+    fun mend(way: List<Page>) = mended(way, order::nearest)
     fun hot(page: Page): List<Hot> = if (page == Page.Home) homeHot() else leaf(page).hot
 
     /** Also used to prepare pages ahead of time, in the background. */
     fun leaf(page: Page): Leaf = leaves[page] ?: synchronized(this) {
         leaves[page] ?: run {
             val started = System.nanoTime()
-            compose(page).also { leaves.put(page, it); Log.i(TAG, "$page in ${(System.nanoTime() - started) / 1_000_000} ms") }
+            val begun = synchronized(leaves) { edition }
+            compose(page).also { synchronized(leaves) { if (edition == begun) leaves.put(page, it) }; Log.i(TAG, "$page in ${(System.nanoTime() - started) / 1_000_000} ms") }
         }
     }
 
@@ -123,22 +132,32 @@ class Leaves(private val app: App, private val width: Int, private val height: I
 
     private fun compose(page: Page): Leaf {
         val hot = mutableListOf<Hot>()
+        // Taken once: either may be replaced while the leaf is being set.
+        val shelf = app.shelf
+        val all = app.apps.all
+        val last = Order(shelf.categories.map { it.id }) { 0 }.contents - 1
         val print = scribe.press(place.width, place.height, press) { sheet ->
             frame(sheet)
             when (page) {
                 Page.Home -> error("drawn by PageArt")
                 is Page.Contents -> {
-                    title(sheet, "目錄", 24 * k)
-                    hot += Hot(cellOnScreen(0, 0), "目錄", null, Act.Go(Page.Volume(ASIDE)))
-                    categories(sheet, hot) { Act.Go(Page.Volume(it)) }
+                    val end = title(sheet, "目錄", 24 * k)
+                    val more = if (page.part > 0) "續" else ""
+                    sheet.column(more, colX(0), end + 30 * k, 58 * k, 64 * k)
+                    hot += Hot(cellOnScreen(0, 0), "目錄$more", null, Act.Go(Page.Volume(ASIDE)))
+                    categories(sheet, hot, shelf, all, page.part) { Act.Go(Page.Volume(it)) }
                     val step = 64 * k
-                    sheet.column("目錄終", colX(4), grid.y0 + grid.ch * 12 - 24 * k - 3 * step, 58 * k, step)
+                    if (page.part >= last) sheet.column("目錄終", colX(4), grid.y0 + grid.ch * 12 - 24 * k - 3 * step, 58 * k, step)
                 }
-                is Page.Volume -> volume(sheet, hot, page)
+                is Page.Volume -> volume(sheet, hot, shelf, all, page)
                 is Page.Filing -> {
-                    app.apps.entry(page.id)?.let { cell(sheet, it, colX(0), rowTop(0), rowHeight) }
+                    all.find { it.id == page.id }?.let { cell(sheet, it, colX(0), rowTop(0), rowHeight) }
                     sheet.column("歸入何卷", colX(0), rowTop(1) + 24 * k, 78 * k, 86 * k)
-                    categories(sheet, hot) { Act.File(page.id, it) }
+                    categories(sheet, hot, shelf, all, page.part) { Act.File(page.id, it) }
+                    if (page.part < last) {
+                        sheet.column("續下葉", colX(4), grid.y0 + 24 * k, 58 * k, 64 * k)
+                        hot += Hot(cellOnScreen(4, 0), "續下葉", Act.Go(page.copy(part = page.part + 1)))
+                    }
                     sheet.seal("存", colX(4), rowTop(4) + rowHeight / 2 - 68 * k, 124 * k, grid.cw * .8f)
                     sheet.seal("目", colX(4), rowTop(4) + rowHeight / 2 + 68 * k, 124 * k, grid.cw * .8f)
                     hot += Hot(cellOnScreen(4, 4), "存目", Act.File(page.id, ASIDE))
@@ -146,7 +165,8 @@ class Leaves(private val app: App, private val width: Int, private val height: I
             }
         }
         if (page !is Page.Filing) hot += Hot(sealRect(), "顓臾山人", null, Act.Settings)
-        if (page is Page.Contents && unfiled().isNotEmpty()) hot += Hot(tabRect(), "未編${numeral(unfiled().size)}種", Act.PullSlip)
+        val unfiled = if (page is Page.Contents) shelf.apps(all, UNFILED).size else 0
+        if (unfiled > 0) hot += Hot(tabRect(), "未編${numeral(unfiled)}種", Act.PullSlip)
         return Leaf(print, hot)
     }
 
@@ -171,9 +191,12 @@ class Leaves(private val app: App, private val width: Int, private val height: I
         return grid.y0 + gap + step * text.characters().size
     }
 
-    private fun categories(sheet: Sheet, hot: MutableList<Hot>, act: (Int) -> Act) = app.shelf.categories.take(Order.PER_CONTENTS).forEachIndexed { i, category ->
+    /** The categories of one leaf. */
+    private fun categories(
+        sheet: Sheet, hot: MutableList<Hot>, shelf: Shelf, all: List<Entry>, part: Int, act: (Int) -> Act,
+    ) = shelf.categories.drop(part * Order.PER_CONTENTS).take(Order.PER_CONTENTS).forEachIndexed { i, category ->
         val col = 1 + i / 5; val row = i % 5
-        val count = app.shelf.apps(app.apps.all, category.id).size
+        val count = shelf.apps(all, category.id).size
         val amount = if (count == 0) "空" else numeral(count) + "種"
         val top = rowTop(row) + (rowHeight - 310 * k) / 2
         sheet.seal(category.seal, colX(col), top + 86 * k, 172 * k, grid.cw * .9f)
@@ -183,10 +206,10 @@ class Leaves(private val app: App, private val width: Int, private val height: I
         hot += Hot(cellOnScreen(col, row), "${category.name}，$amount", act(category.id))
     }
 
-    private fun volume(sheet: Sheet, hot: MutableList<Hot>, page: Page.Volume) {
-        val all = app.shelf.apps(app.apps.all, page.place)
-        val end = title(sheet, if (page.place == ASIDE) "存目" else app.shelf.category(page.place)?.name.orEmpty(), 24 * k)
-        val note = (if (page.place == ASIDE) numeral(all.size) + "種" else "卷" + numeral(app.shelf.categories.indexOfFirst { it.id == page.place } + 1)) + if (page.part > 0) "續" else ""
+    private fun volume(sheet: Sheet, hot: MutableList<Hot>, shelf: Shelf, installed: List<Entry>, page: Page.Volume) {
+        val all = shelf.apps(installed, page.place)
+        val end = title(sheet, if (page.place == ASIDE) "存目" else shelf.category(page.place)?.name.orEmpty(), 24 * k)
+        val note = (if (page.place == ASIDE) numeral(all.size) + "種" else "卷" + numeral(shelf.categories.indexOfFirst { it.id == page.place } + 1)) + if (page.part > 0) "續" else ""
         sheet.column(note, colX(0), end + 30 * k, 58 * k, 64 * k)
         all.drop(page.part * Order.PER_LEAF).take(Order.PER_LEAF).forEachIndexed { i, entry ->
             val col = 1 + i / 5; val row = i % 5
