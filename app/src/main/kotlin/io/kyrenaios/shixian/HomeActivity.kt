@@ -76,7 +76,7 @@ class HomeActivity : Activity() {
     private fun act(a: Act, from: Rect?) {
         when (a) {
             is Act.Open -> if (!app.apps.open(a.id, from)) toast("This app can't be opened")
-            is Act.File -> { app.file(a.id, a.place); leaves?.forget(); book.jump(Page.Contents) }
+            is Act.File -> { app.file(a.id, a.place); leaves?.forget(); book.jump(Page.Contents()) }
             is Act.Details -> app.apps.details(a.id)
             is Act.Remove -> app.apps.remove(a.id)
             is Act.Shortcut -> shortcut(a.slot, from)

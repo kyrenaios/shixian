@@ -80,12 +80,27 @@ class Store(context: Context) {
 
     // ---- Weather
     var weather: Weather?
-        get() = prefs.getString("phrase", null)?.let { Weather(prefs.getInt("temperature", 0), it) }
-        set(v) { if (v != null) prefs.edit().putString("phrase", v.phrase).putInt("temperature", v.temperature).apply() }
+        get() = prefs.getString("condition", null)?.let { Weather(prefs.getInt("temperature", 0), it) }
+        set(v) { if (v != null) prefs.edit().putString("condition", v.condition).putInt("temperature", v.temperature).apply() }
 
     var weatherAt: Fix?
-        get() = prefs.getString("weatherAt", null)?.let { fix(JSONObject(it)) }
+        get() = prefs.getString("weatherAt", null)?.takeIf { prefs.contains("condition") }?.let { fix(JSONObject(it)) } // before 2.1 only the phrase was kept
         set(v) = put("weatherAt", v?.let { json(it).toString() })
+
+    /** The user's own wording, by the key of the weather; only what differs from [PHRASES]. */
+    var phrases: Map<String, String>
+        get() = JSONObject(prefs.getString("phrases", "{}")!!).let { o -> o.keys().asSequence().associateWith { o.getString(it) } }
+        set(v) = put("phrases", JSONObject(v).toString())
+
+    fun phrase(condition: String): String = phrases[condition] ?: (PHRASES.find { it.key == condition } ?: PHRASES.last()).text
+
+    // ---- The categories of the 目錄, in order
+    var categories: List<Category>
+        get() = prefs.getString("categories", null)?.let { s ->
+            JSONArray(s).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { Category(it.getInt("id"), it.getString("name"), it.getString("seal")) } }
+        } ?: ORIGINAL
+        set(v) = put("categories", if (v == ORIGINAL) null else
+            JSONArray(v.map { JSONObject().put("id", it.id).put("name", it.name).put("seal", it.seal) }).toString())
 
     // ---- Where the user has filed apps, over the catalogue
     var filed: Map<String, Int>

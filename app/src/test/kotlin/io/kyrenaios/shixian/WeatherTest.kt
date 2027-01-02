@@ -5,14 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WeatherTest {
-    @Test fun `every phrase has six characters`() {
+    @Test fun `every weather has a phrase of six characters`() {
         for (code in 0..99) for (cloud in listOf(0.0, 20.0, 50.0, 80.0, 100.0)) for (wind in listOf(0.0, 50.0, 90.0))
-            assertEquals(6, OpenMeteo.phrase(code, cloud, wind, wind).length)
+            assertTrue(PHRASES.any { it.key == OpenMeteo.condition(code, cloud, wind, wind) })
+        assertEquals(PHRASES.size, PHRASES.map { it.key }.toSet().size)
+        for (p in PHRASES) assertEquals(p.key, PHRASE_LENGTH, p.text.codePointCount(0, p.text.length))
     }
 
     @Test fun `parses a response`() {
         val w = OpenMeteo.parse("""{"current":{"temperature_2m":4.6,"weather_code":3,"cloud_cover":75,"wind_speed_10m":9.1,"wind_gusts_10m":20}}""")
-        assertEquals(Weather(5, "漏曦倏忽明滅"), w)
+        assertEquals(Weather(5, "mostly"), w)
     }
 
     @Test fun `only coarse coordinates are sent`() {

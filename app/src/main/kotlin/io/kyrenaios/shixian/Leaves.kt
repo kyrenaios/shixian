@@ -50,7 +50,7 @@ class Leaves(private val app: App, private val width: Int, private val height: I
     private val rowHeight = grid.ch * 12 / 5
     private val scribe = Scribe(app)
     private val leaves = LruCache<Page, Leaf>(6)
-    private val order = Order { app.shelf.apps(app.apps.all, it).size }
+    private val order get() = app.shelf.let { shelf -> Order(shelf.categories.map { it.id }) { shelf.apps(app.apps.all, it).size } }
 
     private fun tint(color: Int) = Paint().apply { colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN) }
     private val ink = tint(if (night) 0xFFD6CEBC.toInt() else 0xFF221D1A.toInt())
@@ -127,7 +127,7 @@ class Leaves(private val app: App, private val width: Int, private val height: I
             frame(sheet)
             when (page) {
                 Page.Home -> error("drawn by PageArt")
-                Page.Contents -> {
+                is Page.Contents -> {
                     title(sheet, "目錄", 24 * k)
                     hot += Hot(cellOnScreen(0, 0), "目錄", null, Act.Go(Page.Volume(ASIDE)))
                     categories(sheet, hot) { Act.Go(Page.Volume(it)) }
@@ -146,7 +146,7 @@ class Leaves(private val app: App, private val width: Int, private val height: I
             }
         }
         if (page !is Page.Filing) hot += Hot(sealRect(), "顓臾山人", null, Act.Settings)
-        if (page == Page.Contents && unfiled().isNotEmpty()) hot += Hot(tabRect(), "未編${numeral(unfiled().size)}種", Act.PullSlip)
+        if (page is Page.Contents && unfiled().isNotEmpty()) hot += Hot(tabRect(), "未編${numeral(unfiled().size)}種", Act.PullSlip)
         return Leaf(print, hot)
     }
 
@@ -171,22 +171,22 @@ class Leaves(private val app: App, private val width: Int, private val height: I
         return grid.y0 + gap + step * text.characters().size
     }
 
-    private fun categories(sheet: Sheet, hot: MutableList<Hot>, act: (Int) -> Act) = CATEGORIES.forEachIndexed { i, category ->
+    private fun categories(sheet: Sheet, hot: MutableList<Hot>, act: (Int) -> Act) = app.shelf.categories.take(Order.PER_CONTENTS).forEachIndexed { i, category ->
         val col = 1 + i / 5; val row = i % 5
-        val count = app.shelf.apps(app.apps.all, i).size
+        val count = app.shelf.apps(app.apps.all, category.id).size
         val amount = if (count == 0) "空" else numeral(count) + "種"
         val top = rowTop(row) + (rowHeight - 310 * k) / 2
         sheet.seal(category.seal, colX(col), top + 86 * k, 172 * k, grid.cw * .9f)
         sheet.column(category.name, colX(col) + 32 * k, top + 182 * k, 58 * k, 64 * k)
         val step = 128 * k / max(2, amount.length)
         sheet.column(amount, colX(col) - 32 * k, top + 182 * k, step * 58 / 64, step, inRed = true)
-        hot += Hot(cellOnScreen(col, row), "${category.name}，$amount", act(i))
+        hot += Hot(cellOnScreen(col, row), "${category.name}，$amount", act(category.id))
     }
 
     private fun volume(sheet: Sheet, hot: MutableList<Hot>, page: Page.Volume) {
         val all = app.shelf.apps(app.apps.all, page.place)
-        val end = title(sheet, if (page.place == ASIDE) "存目" else CATEGORIES[page.place].name, 24 * k)
-        val note = (if (page.place == ASIDE) numeral(all.size) + "種" else "卷" + numeral(page.place + 1)) + if (page.part > 0) "續" else ""
+        val end = title(sheet, if (page.place == ASIDE) "存目" else app.shelf.category(page.place)?.name.orEmpty(), 24 * k)
+        val note = (if (page.place == ASIDE) numeral(all.size) + "種" else "卷" + numeral(app.shelf.categories.indexOfFirst { it.id == page.place } + 1)) + if (page.part > 0) "續" else ""
         sheet.column(note, colX(0), end + 30 * k, 58 * k, 64 * k)
         all.drop(page.part * Order.PER_LEAF).take(Order.PER_LEAF).forEachIndexed { i, entry ->
             val col = 1 + i / 5; val row = i % 5
@@ -320,7 +320,7 @@ class Leaves(private val app: App, private val width: Int, private val height: I
         }
         drawPrint(c, leaf(page).print, x, y, ink, red)
         if (page !is Page.Filing) sealRect().let { c.drawBitmap(strip, it.left - inFlake.x, it.top - inFlake.y, null) }
-        if (page == Page.Contents) drawTab(c)
+        if (page is Page.Contents) drawTab(c)
     }
 
     /** Where a turning leaf casts its shadow. */

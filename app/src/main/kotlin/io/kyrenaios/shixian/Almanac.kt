@@ -15,7 +15,7 @@ object Almanac {
             date = lunar(now.toLocalDate()).text,
             hourName = hourName(now.hour),
             hourMark = hourMark(now.hour),
-            weather = weather?.let { temperature(it.temperature) + it.phrase } ?: "未知",
+            weather = weather?.let { temperature(it.temperature) + store.phrase(it.condition) } ?: "未知",
             place = place(store.place.takeUnless { lost }),
             labels = store.shortcuts().map { it.label },
         )

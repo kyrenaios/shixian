@@ -32,6 +32,17 @@ class ShelfTest {
         assertEquals(mapOf("com.a/.Main" to 7, "com.new/.Main" to ASIDE), shelf.filed())
     }
 
+    @Test fun goneCategoriesLoseTheirApps() {
+        val shelf = Shelf(rules, mapOf("own/.Main" to 40, "lost/.Main" to 41), ORIGINAL.filter { it.id != 3 } + Category(40, "夢溪", "夢"))
+        assertEquals(UNFILED, shelf.place("com.a/.Main"))
+        assertEquals(11, shelf.place("com.a/.Tool"))
+        assertEquals(40, shelf.place("own/.Main"))
+        assertEquals(UNFILED, shelf.place("lost/.Main"))
+        assertEquals(ASIDE, shelf.place("com.sim/.Main"))
+        assertEquals("夢溪", shelf.category(40)?.name)
+        assertNull(shelf.category(3))
+    }
+
     @Test fun catalogueOrderThenNames() {
         val shelf = Shelf(rules, mapOf("z" to 3, "y" to 3))
         val all = listOf(entry("y", "beta"), entry("z", "Alpha"), entry("com.b/.Main"), entry("com.a/.Main"))
@@ -39,14 +50,35 @@ class ShelfTest {
     }
 
     @Test fun leavesFollowEachOther() {
-        val order = Order { if (it == 0) 21 else if (it == 1) 20 else 0 }
-        assertEquals(Page.Contents, order.next(Page.Home))
-        assertEquals(Page.Volume(0), order.next(Page.Contents))
+        val order = Order(ORIGINAL.map { it.id }) { if (it == 0) 21 else if (it == 1) 20 else 0 }
+        assertEquals(Page.Contents(), order.next(Page.Home))
+        assertEquals("fifteen fill one leaf", Page.Volume(0), order.next(Page.Contents()))
         assertEquals(Page.Volume(0, 1), order.next(Page.Volume(0)))
         assertEquals(Page.Volume(1), order.next(Page.Volume(0, 1)))
         assertEquals(Page.Volume(2), order.next(Page.Volume(1)))
         assertNull(order.next(Page.Volume(14)))
         assertNull(order.next(Page.Volume(ASIDE)))
+        assertNull(order.next(Page.Filing("a")))
+    }
+
+    @Test fun contentsRunOn() {
+        val order = Order(List(31) { 100 - it }) { 0 }
+        assertEquals(3, order.contents)
+        assertEquals(Page.Contents(1), order.next(Page.Contents()))
+        assertEquals(Page.Volume(100), order.next(Page.Contents(2)))
+        assertEquals("in their own order, not by id", Page.Volume(99), order.next(Page.Volume(100)))
+        assertNull(order.next(Page.Volume(70)))
+        assertEquals(Page.Filing("a", 2), order.next(Page.Filing("a", 1)))
+        assertNull(order.next(Page.Filing("a", 2)))
+    }
+
+    @Test fun lostPagesFallBack() {
+        val order = Order(listOf(4, 2)) { if (it == 4) 5 else 0 }
+        assertEquals(Page.Contents(), order.nearest(Page.Contents(3)))
+        assertEquals(Page.Volume(4), order.nearest(Page.Volume(4, 2)))
+        assertEquals(Page.Contents(), order.nearest(Page.Volume(7)))
+        assertEquals(Page.Volume(ASIDE), order.nearest(Page.Volume(ASIDE)))
+        assertEquals(Page.Filing("a"), order.nearest(Page.Filing("a", 1)))
     }
 
     @Test fun numerals() = assertEquals(listOf("無", "一", "十", "十二", "廿", "廿一", "卅", "四十五", "100"),
@@ -59,7 +91,7 @@ class ShelfTest {
         text.lines().filter { it.isNotBlank() }.forEach {
             val (prefix, place) = it.split('\t')
             assert('/' in prefix) { prefix }
-            assert(place == "-" || place.toInt() in CATEGORIES.indices) { it }
+            assert(place == "-" || ORIGINAL.any { c -> c.id == place.toInt() }) { it }
         }
     }
 }

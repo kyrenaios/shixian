@@ -56,7 +56,7 @@ class BookView(context: Context, private val act: (Act, Rect?) -> Unit) : ViewGr
     fun refresh() {
         if (turn != null) { animator?.end(); stop() }
         val p = page
-        if (p is Page.Filing && context.app.apps.entry(p.id) == null) { page = Page.Contents; trail = listOf(Page.Home) }
+        if (p is Page.Filing && context.app.apps.entry(p.id) == null) { page = Page.Contents(); trail = listOf(Page.Home) }
         if (slip != null) slip = null
         settled()
     }
@@ -86,7 +86,7 @@ class BookView(context: Context, private val act: (Act, Rect?) -> Unit) : ViewGr
     private fun arrive(to: Page, forward: Boolean) {
         trail = when {
             to == Page.Home -> emptyList()
-            to == Page.Contents -> listOf(Page.Home)
+            to == Page.Contents() -> listOf(Page.Home)
             forward -> trail + page
             else -> trail.dropLast(1)
         }

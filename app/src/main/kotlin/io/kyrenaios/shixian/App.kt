@@ -18,7 +18,7 @@ class App : Application() {
     @Volatile private var arranged: Shelf? = null
     /** Our own catalogue comes first, so the icon pack's only adds to it. */
     val shelf: Shelf get() = arranged ?: synchronized(this) {
-        arranged ?: Shelf(assets.open("catalogue.txt").bufferedReader().readText() + "\n" + apps.packCatalogue(), store.filed).also { arranged = it }
+        arranged ?: Shelf(assets.open("catalogue.txt").bufferedReader().readText() + "\n" + apps.packCatalogue(), store.filed, store.categories).also { arranged = it }
     }
 
     /** Set by the home screen while it exists. May be called on any thread. */
@@ -45,6 +45,20 @@ class App : Application() {
     fun file(id: String, place: Int) { shelf.file(id, place); store.filed = shelf.filed() }
 
     fun unfile() { shelf.unfile(); store.filed = emptyMap(); onChange?.invoke(Change.APPS) }
+
+    /** Everything about the order of the book at once: [filed] may only use ids of [categories]. */
+    fun arrange(categories: List<Category>, filed: Map<String, Int>) {
+        store.categories = categories
+        store.filed = filed
+        arranged = null
+        onChange?.invoke(Change.APPS)
+    }
+
+    /** New categories, in this order. Apps of one that is gone become 未編. */
+    fun setCategories(categories: List<Category>) {
+        val kept = categories.mapTo(HashSet()) { it.id }
+        arrange(categories, store.filed.filterValues { it == ASIDE || it in kept })
+    }
 
     /** The words on the first page may have changed. */
     fun wordsChanged() { onChange?.invoke(Change.WORDS) }
