@@ -15,7 +15,7 @@ class CategoriesActivity : ListActivity() {
             row("${i + 1}  ${c.name}", "Seal ${c.seal}, " + if (n == 1) "1 app" else "$n apps") { choose(c) }
         }
         row("Add a category", null, action = true) { edit(null) }
-        if (all != ORIGINAL) row("Restore the original fifteen", "Apps in your own categories become 未編", action = true) {
+        if (all != ORIGINAL) row("Restore the original fifteen", "Apps in your own categories go back to where they were at first, or become 未編", action = true) {
             AlertDialog.Builder(this).setMessage("Replace your categories with the original fifteen?")
                 .setPositiveButton("Restore") { _, _ -> change(ORIGINAL) }.setNegativeButton("Cancel", null).show()
         }
@@ -47,7 +47,7 @@ class CategoriesActivity : ListActivity() {
 
     private fun remove(c: Category) {
         val n = app.shelf.apps(app.apps.all, c.id).size
-        val what = when (n) { 0 -> ""; 1 -> " Its app becomes 未編."; else -> " Its $n apps become 未編." }
+        val what = when (n) { 0 -> ""; 1 -> " Its app goes back to where it was at first, or becomes 未編."; else -> " Its $n apps go back to where they were at first, or become 未編." }
         AlertDialog.Builder(this).setMessage("Remove ${c.name}?$what")
             .setPositiveButton("Remove") { _, _ -> change(app.shelf.categories - c) }.setNegativeButton("Cancel", null).show()
     }

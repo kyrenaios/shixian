@@ -19,7 +19,7 @@ class WeatherActivity : ListActivity() {
     private fun change(to: Map<String, String>) { store.phrases = to; app.wordsChanged(); redraw() }
 
     private fun edit(p: Phrase, text: String = store.phrase(p.key)) {
-        val field = field(text, PHRASE_LENGTH, p.text)
+        val field = field(text, 60, p.text) // room for what a keyboard writes before it is turned into characters
         val b = AlertDialog.Builder(this).setTitle(p.kind).setView(padded(field))
             .setPositiveButton("Save") { _, _ ->
                 val s = field.text.toString().trim()

@@ -54,7 +54,7 @@ class App : Application() {
         onChange?.invoke(Change.APPS)
     }
 
-    /** New categories, in this order. Apps of one that is gone become 未編. */
+    /** New categories, in this order. Apps of one that is gone return to the catalogue's place for them, or become 未編. */
     fun setCategories(categories: List<Category>) {
         val kept = categories.mapTo(HashSet()) { it.id }
         arrange(categories, store.filed.filterValues { it == ASIDE || it in kept })

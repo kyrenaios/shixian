@@ -112,11 +112,11 @@ class SettingsActivity : ListActivity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         val uri = data?.data
         if (result != RESULT_OK || uri == null) return
-        if (code == EXPORT) app.work {
+        if (code == EXPORT) app.print { // not app.work, which may be waiting for a position
             val said = try { app.export(uri); "Exported" } catch (_: Exception) { "The file could not be written" } // a provider may throw anything
             runOnUiThread { toast(said) }
         }
-        if (code == IMPORT) app.work {
+        if (code == IMPORT) app.print {
             try {
                 val config = app.readConfig(uri)
                 runOnUiThread { if (isDestroyed) toast("The import was interrupted. Please try again") else confirm(config) }

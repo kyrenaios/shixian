@@ -45,6 +45,7 @@ data class Config(
         private const val FORMAT = "shixian"
         private const val VERSION = 1
         private const val SHORTCUTS = 10
+        private const val MOST_ID = 999_999 // new categories count on from the highest
 
         /** Reads a file, or throws [BadConfig]. [present] are the categories its apps belong to if it brings none. */
         fun parse(text: String, present: List<Category> = ORIGINAL): Config {
@@ -73,7 +74,7 @@ data class Config(
             return a.objects("Category").mapIndexed { i, o ->
                 val n = i + 1
                 val id = o.opt("id") as? Int
-                if (id == null || id < 0) throw BadConfig("Category $n needs a whole number from 0 up as its id.")
+                if (id == null || id !in 0..MOST_ID) throw BadConfig("Category $n needs a whole number from 0 up as its id.")
                 if (!seen.add(id)) throw BadConfig("Two categories have the id $id.")
                 val name = o.opt("name") as? String
                 if (name.isNullOrBlank() || length(name) > 2) throw BadConfig("The name of category $n must have one or two characters.")
@@ -97,7 +98,7 @@ data class Config(
             val phrases = LinkedHashMap<String, String>()
             for (p in PHRASES) if (o.has(p.key)) {
                 val text = o.opt(p.key) as? String
-                if (text == null || length(text) != PHRASE_LENGTH) throw BadConfig("The weather phrase “${p.key}” must have exactly $PHRASE_LENGTH characters.")
+                if (text == null || length(text) != PHRASE_LENGTH || text.any(Char::isWhitespace)) throw BadConfig("The weather phrase “${p.key}” must have exactly $PHRASE_LENGTH characters.")
                 phrases[p.key] = text
             }
             return phrases

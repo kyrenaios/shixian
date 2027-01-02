@@ -106,4 +106,10 @@ class ConfigTest {
         assertEquals("2 categories, 2 apps, 23 weather phrases and 10 shortcuts", full.summary())
         assertEquals("1 app", Config(apps = mapOf("a/.A" to 1)).summary())
     }
+
+    @Test fun refusesSpacesAndHugeIds() {
+        fun refused(part: String) = try { Config.parse("""{"format":"shixian","version":1,$part}"""); false } catch (_: BadConfig) { true }
+        assert(refused(""""weather":{"rain":"      "}"""))
+        assert(refused(""""categories":[{"id":2147483647,"name":"甲","seal":"甲"}]"""))
+    }
 }
